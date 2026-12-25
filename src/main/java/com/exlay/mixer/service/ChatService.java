@@ -23,6 +23,7 @@ public class ChatService {
     public List<ChatResponse> getUserChats(String email) {
         User currentUser = userRepository.findByEmail(email)
                 .orElseThrow(() -> new RuntimeException("User not found"));
+
         List<Chat> chats = chatRepository.findChatsByUserIdOrderByLastMessageAtDesc(currentUser.getId());
         List<ChatResponse> chatResponses = new ArrayList<>();
         for(int i=0;i<chats.size();i++){

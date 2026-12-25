@@ -19,7 +19,8 @@ public class UserService {
                 user.getId(),
                 user.getUsername(),
                 user.getTag(),
-                user.getEmail()
+                user.getEmail(),
+                user.getProfilePhotoId()
         );
     }
 
@@ -31,7 +32,8 @@ public class UserService {
                 user.getId(),
                 user.getUsername(),
                 user.getTag(),
-                user.getEmail()
+                user.getEmail(),
+                user.getProfilePhotoId()
         );
     }
 

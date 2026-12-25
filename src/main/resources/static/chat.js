@@ -14,7 +14,8 @@ let activeChat = null;
 let activeChatUserId = null;
 let temporaryUser = null;
 let stompClient = null;
-
+let searchErrorTimeout;
+const currentUserId = Number(localStorage.getItem("userId"));
 
 
 
@@ -338,17 +339,35 @@ async function findUser(){
             throw new Error(`Failed to find user: ${response.status}`);
         }
 
-        const user = await response.json();
 
+
+        const user = await response.json();
+        if (user.id === currentUserId) {
+            throw new Error("You cannot message yourself");
+        }
+
+        const existingChat = chatsList.find(chat => chat.userId === user.id);
+        if (existingChat) {
+            openChat(existingChat);
+            return;
+        }
         console.log(user);
         temporaryUser = user;
         activeChat =null;
-        renderChatArea(user.username, true);
+        renderChatArea(user.username, true, user.profilePhotoId);
 
 
 
     }catch (error){
-        console.error("Error sending message:", error);
+        console.error("Error finding user:", error);
+
+        searchInput.classList.add("search-error");
+
+        clearTimeout(searchErrorTimeout);
+
+        searchErrorTimeout = setTimeout(() => {
+            searchInput.classList.remove("search-error");
+        }, 500);
     }
 
 }

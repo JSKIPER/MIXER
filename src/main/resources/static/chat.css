@@ -45,6 +45,10 @@
     outline: none;
     box-shadow: 0px 0 5px 3px rgba(255, 107, 53, 0.15);
 }
+.search-input input.search-error:focus {
+    border-color: #FF3535;
+    box-shadow: 0px 0 5px 3px rgba(255, 53, 53, 0.15);
+}
 
 #searchInput{
     background-color: var(--panel-color);
@@ -54,6 +58,7 @@
     border-radius: 12px;
     padding: 12px 14px;
     font-size: 15px;
+    transition: border-color 0.2s ease, box-shadow 0.2s ease;
 }
 .sidebar-header{
     padding: 14px 16px;
@@ -274,3 +279,5 @@ ul{
     font-size: 13px;
     margin-top: 4px;
 }
+
+

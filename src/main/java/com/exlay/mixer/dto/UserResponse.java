@@ -10,4 +10,5 @@ public class UserResponse {
     private String username;
     private String tag;
     private String email;
+    private String profilePhotoId;
 }

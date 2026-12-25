@@ -40,6 +40,7 @@ async function handleLogin(event) {
         const authResponse = await response.json();
 
         localStorage.setItem("token", authResponse.token);
+        localStorage.setItem("userId", authResponse.userId);
         window.location.href = "chat.html";
 
     } catch (error) {
