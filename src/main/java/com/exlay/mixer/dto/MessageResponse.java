@@ -13,6 +13,7 @@ public class MessageResponse {
     private Long senderId;
     private String content;
     private String status;
+    private String type;
     private LocalDateTime sentAt;
 
 }

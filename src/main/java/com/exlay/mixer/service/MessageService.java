@@ -7,14 +7,17 @@ import com.exlay.mixer.model.Chat;
 import com.exlay.mixer.model.ChatParticipant;
 import com.exlay.mixer.model.Message;
 import com.exlay.mixer.model.User;
+import com.exlay.mixer.model.enums.MessageType;
 import com.exlay.mixer.repository.ChatParticipantRepository;
 import com.exlay.mixer.repository.ChatRepository;
 import com.exlay.mixer.repository.MessageRepository;
 import com.exlay.mixer.repository.UserRepository;
+import org.springframework.core.io.Resource;
 import lombok.RequiredArgsConstructor;
 import org.springframework.messaging.simp.SimpMessagingTemplate;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -27,6 +30,7 @@ public class MessageService {
     private final ChatParticipantRepository chatParticipantRepository;
     private final UserRepository userRepository;
     private final SimpMessagingTemplate messagingTemplate;
+    private final FileStorageService fileStorageService;
 
     @Transactional(readOnly = true)
     public List<MessageResponse> getChatMessages(Long chatId, String currentUserEmail) {
@@ -57,7 +61,7 @@ public class MessageService {
         Chat chat = chatRepository.findDirectChatBetween(sender.getId(), recipient.getId())
                 .orElseGet(() -> createDirectChat(sender, recipient));
 
-        Message message = saveMessage(chat, sender, request.getContent());
+        Message message = saveMessage(chat, sender, request.getContent(), MessageType.TEXT);
 
         chat.setLastMessageAt(message.getSentAt());
         chatRepository.save(chat);
@@ -83,7 +87,7 @@ public class MessageService {
         Chat chat = chatRepository.findById(chatId)
                 .orElseThrow(() -> new RuntimeException("Chat not found"));
 
-        Message message = saveMessage(chat, sender, request.getContent());
+        Message message = saveMessage(chat, sender, request.getContent(), MessageType.TEXT);
 
         chat.setLastMessageAt(message.getSentAt());
         chatRepository.save(chat);
@@ -95,6 +99,8 @@ public class MessageService {
         return messageResponse;
 
     }
+
+
 
     private Chat createDirectChat(User firstUser, User secondUser) {
         Chat chat = chatRepository.save(Chat.builder().build());
@@ -109,12 +115,13 @@ public class MessageService {
         return chat;
     }
 
-    private Message saveMessage(Chat chat, User sender, String content) {
+    private Message saveMessage(Chat chat, User sender, String content, MessageType type) {
         return messageRepository.save(
                 Message.builder()
                         .chat(chat)
                         .sender(sender)
                         .content(content.trim())
+                        .type(type)
                         .build()
         );
     }
@@ -143,6 +150,7 @@ public class MessageService {
                 message.getSender().getId(),
                 message.getContent(),
                 message.getStatus().name(),
+                message.getType().name(),
                 message.getSentAt()
         );
     }
@@ -164,6 +172,46 @@ public class MessageService {
                 "/queue/messages",
                 response
         );
+    }
+
+    @Transactional
+    public MessageResponse sendImage(Long chatId, MultipartFile file, String currentUserEmail) {
+        User sender = getUserByEmail(currentUserEmail);
+        ensureUserIsParticipant(chatId, sender.getId());
+
+        Chat chat = chatRepository.findById(chatId).orElseThrow(() -> new RuntimeException("Chat not found"));
+
+        User recipient = getRecipient(chatId, sender.getId());
+
+        String imageUrl = fileStorageService.saveImage(chatId, file);
+
+        Message message = saveMessage(
+                chat,
+                sender,
+                imageUrl,
+                MessageType.IMAGE
+        );
+
+        chat.setLastMessageAt(message.getSentAt());
+        chatRepository.save(chat);
+
+        MessageResponse messageResponse = toMessageResponse(message);
+
+        notifyRecipient(recipient, messageResponse);
+
+        return messageResponse;
+    }
+    @Transactional(readOnly = true)
+    public Resource getImage(
+            Long chatId,
+            String filename,
+            String currentUserEmail
+    ) {
+        User currentUser = getUserByEmail(currentUserEmail);
+
+        ensureUserIsParticipant(chatId, currentUser.getId());
+
+        return fileStorageService.loadImage(chatId, filename);
     }
 
 }

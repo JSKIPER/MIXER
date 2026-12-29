@@ -8,6 +8,7 @@ const navbarAvatar = document.getElementById("navbar-avatar");
 const messageInput = document.getElementById("messageInput");
 const submitBtn = document.getElementById("submitBtn");
 const searchInput = document.getElementById("searchInput");
+const fileInput = document.getElementById("fileInput");
 
 let chatsList = null;
 let activeChat = null;
@@ -19,7 +20,21 @@ const currentUserId = Number(localStorage.getItem("userId"));
 
 
 
-submitBtn.addEventListener("click", handleSend);
+
+submitBtn.addEventListener("click", () => {
+    fileInput.click();
+});
+
+fileInput.addEventListener("change", () => {
+    const file = fileInput.files[0];
+
+    if (!file) return;
+    fileInput.value = "";
+
+    console.log(file);
+    sendImage(file);
+});
+
 messageInput.addEventListener("keydown", (e) => {
     if (e.key === "Enter" && !e.shiftKey) {
         e.preventDefault();
@@ -35,6 +50,48 @@ searchInput.addEventListener("keydown", (e) => {
 
 if (!token) {
     window.location.href = "index.html";
+}
+
+async function sendImage(file) {
+    if (!file) return;
+    if (!activeChat) return;
+
+    const chatId = activeChat.chatId;
+
+    const formData = new FormData();
+    formData.append("file", file);
+
+    try {
+        const response = await fetch(`/api/messages/chat/${chatId}/image`, {
+            method: "POST",
+            headers: {
+                "Authorization": `Bearer ${token}`
+            },
+            body: formData
+        });
+
+        if (!response.ok) {
+            throw new Error(`Failed to send image: ${response.status}`);
+        }
+
+        const message = await response.json();
+
+        console.log(message);
+
+        if (activeChat?.chatId !== chatId) return;
+
+        const imageItem = createImageItem(message);
+        messageList.appendChild(imageItem);
+
+        const img = imageItem.querySelector("img");
+
+        img.addEventListener("load", () => {
+            messageArea.scrollTop = messageArea.scrollHeight;
+        });
+
+    } catch (error) {
+        console.error("Error sending image:", error);
+    }
 }
 
 async function loadChats() {
@@ -210,14 +267,20 @@ async function loadmessages(chatId){
 
 }
 
-function renderMessages(messages){
+function renderMessages(messages) {
     messageList.replaceChildren();
-    messages.forEach(message => {
-        const messageItem = createMessageItem(message);
-        messageList.appendChild(messageItem);
-    });
-    messageArea.scrollTop = messageArea.scrollHeight;
 
+    messages.forEach(message => {
+        if (message.type === "TEXT") {
+            const messageItem = createMessageItem(message);
+            messageList.appendChild(messageItem);
+        } else if (message.type === "IMAGE") {
+            const imageItem = createImageItem(message);
+            messageList.appendChild(imageItem);
+        }
+    });
+
+    messageArea.scrollTop = messageArea.scrollHeight;
 }
 
 function createMessageItem(message){
@@ -234,20 +297,66 @@ function createMessageItem(message){
     time.textContent = formatted;
     if(message.senderId === activeChatUserId){
         messageItem.classList.add("message-in");
-        bubble.classList.add("buble-in");
-        bubble.textContent = message.content;
+            bubble.classList.add("buble-in");
+            bubble.textContent = message.content;
+
     }else{
         messageItem.classList.add("message-out");
-        bubble.classList.add("buble-out");
-        bubble.textContent = message.content;
+            bubble.classList.add("buble-out");
+            bubble.textContent = message.content;
+
     }
     bubble.appendChild(time);
     messageItem.appendChild(bubble);
 
     return messageItem;
 
-
 }
+
+function createImageItem(message) {
+    const messageItem = document.createElement("li");
+    const img = document.createElement("img");
+
+    img.classList.add("msg-img");
+
+    if (message.senderId === activeChatUserId) {
+        messageItem.classList.add("message-in");
+    } else {
+        messageItem.classList.add("message-out");
+    }
+
+    loadImage(img, message.content);
+
+    messageItem.appendChild(img);
+
+    return messageItem;
+}
+async function loadImage(img, imagePath) {
+    try {
+        const response = await fetch(imagePath, {
+            headers: {
+                "Authorization": `Bearer ${token}`
+            }
+        });
+
+        if (!response.ok) {
+            throw new Error("Failed to load image");
+        }
+
+        const blob = await response.blob();
+        const url = URL.createObjectURL(blob);
+
+        img.onload = () => URL.revokeObjectURL(url);
+        img.onerror = () => URL.revokeObjectURL(url);
+
+        img.src = url;
+
+    } catch (error) {
+        console.error(error);
+        img.alt = "Failed to load image";
+    }
+}
+
 async function handleSend() {
     if (temporaryUser) {
         await sendFirstMessage();

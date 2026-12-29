@@ -42,9 +42,12 @@
         </div>
         <div class="composer">
             <div class="composer-input">
+                <input type="file" id="fileInput" accept="image/png,image/jpeg" hidden>
                 <textarea id="messageInput" placeholder="Message" rows="1"></textarea>
-                <button type="submit" class="submit" id="submitBtn">
-                    <svg viewBox="0 0 24 24" fill="white"><path d="M2 21l21-9L2 3v7l15 2-15 2v7z"></path></svg>
+                <button type="button" class="submit" id="submitBtn">
+                    <svg viewBox="0 0 24 24" fill="white">
+                        <path d="M13 3a1 1 0 1 0-2 0v8H3a1 1 0 1 0 0 2h8v8a1 1 0 0 0 2 0v-8h8a1 1 0 0 0 0-2h-8V3Z"></path>
+                    </svg>
                 </button>
             </div>
         </div>

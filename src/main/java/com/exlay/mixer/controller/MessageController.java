@@ -5,8 +5,10 @@ import com.exlay.mixer.dto.MessageResponse;
 import com.exlay.mixer.dto.StartDirectMessageRequest;
 import com.exlay.mixer.service.MessageService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.http.MediaType;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.security.core.Authentication;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.List;
 
@@ -40,5 +42,15 @@ public class MessageController {
 
     }
 
-
+    @PostMapping(
+            value = "/chat/{chatId}/image",
+            consumes = MediaType.MULTIPART_FORM_DATA_VALUE
+    )
+    public MessageResponse sendImage(
+            @PathVariable Long chatId,
+            @RequestParam("file") MultipartFile file,
+            Authentication authentication
+    ) {
+        return messageService.sendImage(chatId, file, authentication.getName());
+    }
 }

@@ -1,5 +1,6 @@
 package com.exlay.mixer.model;
 
+import com.exlay.mixer.model.enums.MessageType;
 import com.exlay.mixer.model.enums.Status;
 import jakarta.persistence.*;
 import lombok.*;
@@ -33,6 +34,10 @@ public class Message {
     @Column(nullable = false)
     private Status status;
 
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false)
+    private MessageType type;
+
     @Column(name = "sent_at", nullable = false, updatable = false)
     private LocalDateTime sentAt;
 
@@ -41,6 +46,9 @@ public class Message {
         this.sentAt = LocalDateTime.now();
         if (this.status == null) {
             this.status = Status.SENT;
+        }
+        if (this.type == null) {
+            this.type = MessageType.TEXT;
         }
     }
 
