@@ -54,6 +54,34 @@
     </section>
 
 </div>
+<div id="viewer" class="viewer" role="dialog"
+     aria-label="Image viewer" aria-hidden="true" aria-modal="true">
 
+    <button type="button" id="close" class="close"
+            aria-label="Close image">
+        ✕
+    </button>
+
+    <img id="fullImage" draggable="false" alt="Full image">
+
+    <div class="controls">
+
+        <button type="button" id="zoomOut" aria-label="Zoom out">
+            −
+        </button>
+
+        <span id="zoomLevel">100%</span>
+
+        <button type="button" id="zoomIn" aria-label="Zoom in">
+            +
+        </button>
+
+        <button type="button" id="reset">
+            Reset
+        </button>
+
+    </div>
+
+</div>
 </body>
 </html>

@@ -19,7 +19,17 @@ let searchErrorTimeout;
 const currentUserId = Number(localStorage.getItem("userId"));
 
 
+document.getElementById("reset").onclick = resetZoom;
+const viewer = document.getElementById("viewer");
+const fullImage = document.getElementById("fullImage");
+const zoomLevel = document.getElementById("zoomLevel");
 
+let scale = 1;
+let x = 0;
+let y = 0;
+let drag = null;
+let previousOverflow = "";
+let opener = null;
 
 submitBtn.addEventListener("click", () => {
     fileInput.click();
@@ -346,7 +356,9 @@ async function loadImage(img, imagePath) {
         const blob = await response.blob();
         const url = URL.createObjectURL(blob);
 
-        img.onload = () => URL.revokeObjectURL(url);
+        img.onload = () => {
+            URL.revokeObjectURL(url);
+            bindImageViewer(img, blob);};
         img.onerror = () => URL.revokeObjectURL(url);
 
         img.src = url;
@@ -518,7 +530,10 @@ function connectWebSocket() {
 function receiveMessage(message) {
     console.log("Received real-time message:", message);
     if (activeChat && message.chatId === activeChat.chatId) {
-        const messageItem = createMessageItem(message);
+        const messageItem = message.type === "IMAGE"
+            ? createImageItem(message)
+            : createMessageItem(message);
+
         messageList.appendChild(messageItem);
 
         messageArea.scrollTop = messageArea.scrollHeight;
@@ -545,5 +560,200 @@ function receiveMessage(message) {
 
 
 }
+// opening viewer
+function bindImageViewer(img, blob) {
+    img.tabIndex = 0;
+    img.alt = "Chat photo";
+    img.setAttribute("role", "button");
+    img.setAttribute("aria-label", "Open photo");
+
+    const open = () => {
+        if (viewer.classList.contains("active")) return;
+
+        opener = img;
+        fullImage.src = URL.createObjectURL(blob);
+        fullImage.alt = img.alt;
+
+        resetZoom();
+
+        previousOverflow = document.body.style.overflow;
+        document.body.style.overflow = "hidden";
+
+        viewer.classList.add("active");
+        viewer.setAttribute("aria-hidden", "false");
+
+        document.getElementById("close").focus();
+        document.querySelector(".messenger").inert = true;
+    };
+
+    img.addEventListener("click", open);
+
+    img.addEventListener("keydown", e => {
+        if (e.key === "Enter" || e.key === " ") {
+            e.preventDefault();
+            open();
+        }
+    });
+}
+function updateImage() {
+    fullImage.style.transform =
+        `translate(${x}px, ${y}px) scale(${scale})`;
+
+    zoomLevel.textContent = `${Math.round(scale * 100)}%`;
+
+    fullImage.classList.toggle("zoomed", scale > 1);
+}
+
+function resetZoom() {
+    scale = 1;
+    x = 0;
+    y = 0;
+
+    updateImage();
+}
+function zoom(
+    next,
+    mouseX = viewer.clientWidth / 2,
+    mouseY = viewer.clientHeight / 2
+) {
+    const old = scale;
+
+    scale = Math.max(1, Math.min(5, next));
+
+    const rect = viewer.getBoundingClientRect();
+
+    const cx = mouseX - rect.left - rect.width / 2;
+    const cy = mouseY - rect.top - rect.height / 2;
+
+    x = cx - (cx - x) * scale / old;
+    y = cy - (cy - y) * scale / old;
+
+    if (scale === 1) {
+        x = 0;
+        y = 0;
+    }
+
+    updateImage();
+}
+viewer.addEventListener("wheel", e => {
+    if (!viewer.classList.contains("active")) return;
+
+    e.preventDefault();
+
+    const delta = e.deltaY * (
+        e.deltaMode === 1 ? 16 :
+            e.deltaMode === 2 ? viewer.clientHeight : 1
+    );
+
+    zoom(
+        scale * Math.exp(-delta * 0.002),
+        e.clientX,
+        e.clientY
+    );
+
+}, { passive: false });
+fullImage.addEventListener("pointerdown", e => {
+    if (scale <= 1 || e.button !== 0 || drag) return;
+
+    drag = {
+        id: e.pointerId,
+        x: e.clientX - x,
+        y: e.clientY - y
+    };
+
+    fullImage.setPointerCapture(e.pointerId);
+    fullImage.classList.add("dragging");
+});
+
+fullImage.addEventListener("pointermove", e => {
+    if (!drag || drag.id !== e.pointerId) return;
+
+    x = e.clientX - drag.x;
+    y = e.clientY - drag.y;
+
+    updateImage();
+});
+
+function stopDragging() {
+    const old = drag;
+    drag = null;
+
+    if (old && fullImage.hasPointerCapture(old.id)) {
+        fullImage.releasePointerCapture(old.id);
+    }
+
+    fullImage.classList.remove("dragging");
+}
+
+["pointerup", "pointercancel", "lostpointercapture"]
+    .forEach(type => {
+        fullImage.addEventListener(type, e => {
+            if (drag && drag.id === e.pointerId) {
+                stopDragging();
+            }
+        });
+    });
+fullImage.addEventListener("dblclick", e => {
+    zoom(
+        scale === 1 ? 2 : 1,
+        e.clientX,
+        e.clientY
+    );
+});
+
+document.getElementById("zoomIn").onclick = () => {
+    zoom(scale + 0.25);
+};
+
+document.getElementById("zoomOut").onclick = () => {
+    zoom(scale - 0.25);
+};
+
+function closeViewer() {
+    if (!viewer.classList.contains("active")) return;
+
+    stopDragging();
+
+    viewer.classList.remove("active");
+
+    document.body.style.overflow = previousOverflow;
+    document.querySelector(".messenger").inert = false;
+
+    opener?.focus({ preventScroll: true });
+    opener = null;
+
+    viewer.setAttribute("aria-hidden", "true");
+
+    URL.revokeObjectURL(fullImage.src);
+    fullImage.removeAttribute("src");
+
+    resetZoom();
+}
+
+document.getElementById("close").onclick = closeViewer;
+
+viewer.addEventListener("click", e => {
+    if (e.target === viewer) {
+        closeViewer();
+    }
+});
+document.addEventListener("keydown", e => {
+    if (!viewer.classList.contains("active")) return;
+
+    if (e.key === "Escape") closeViewer();
+
+    if (e.key === "+" || e.key === "=") {
+        zoom(scale + 0.25);
+    }
+
+    if (e.key === "-") {
+        zoom(scale - 0.25);
+    }
+});
+
+
+
+
+
 connectWebSocket();
 loadChats();
