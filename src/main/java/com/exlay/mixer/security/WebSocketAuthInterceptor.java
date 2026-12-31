@@ -12,6 +12,9 @@ import org.springframework.security.access.AccessDeniedException;
 import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
 import org.springframework.security.core.userdetails.UserDetails;
 import org.springframework.stereotype.Component;
+import com.exlay.mixer.service.PresenceService;
+import org.springframework.beans.factory.ObjectProvider;
+import org.springframework.web.server.ResponseStatusException;
 
 @Component
 @RequiredArgsConstructor
@@ -19,6 +22,7 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
 
     private final JwtUtil jwtUtil;
     private final CustomUserDetailsService userDetailsService;
+    private final ObjectProvider<PresenceService> presenceServiceProvider;
 
     @Override
     public Message<?> preSend(Message<?> message, MessageChannel channel) {
@@ -54,6 +58,39 @@ public class WebSocketAuthInterceptor implements ChannelInterceptor {
             } catch (Exception exception) {
                 throw new AccessDeniedException("Invalid or expired JWT token");
             }
+        }
+        if (accessor != null &&
+                StompCommand.SUBSCRIBE.equals(accessor.getCommand())) {
+
+            String destination = accessor.getDestination();
+
+            if (accessor.getUser() == null || destination == null) {
+                throw new AccessDeniedException("Unauthorized subscription");
+            }
+
+            if (destination.matches("/topic/presence/[1-9][0-9]*")) {
+                try {
+                    Long userId = Long.parseLong(
+                            destination.substring("/topic/presence/".length())
+                    );
+
+                    String email = accessor.getUser().getName();
+
+                    presenceServiceProvider.getObject()
+                            .getUserPresence(userId, email);
+
+                } catch (ResponseStatusException | NumberFormatException e) {
+                    throw new AccessDeniedException("Access denied");
+                }
+
+            } else if (!destination.equals("/user/queue/messages")) {
+                throw new AccessDeniedException("Unknown subscription");
+            }
+        }
+
+        if (accessor != null &&
+                StompCommand.SEND.equals(accessor.getCommand())) {
+            throw new AccessDeniedException("Client publishing is disabled");
         }
 
         return message;

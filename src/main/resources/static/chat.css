@@ -390,4 +390,23 @@ ul{
     font-size: 14px;
 }
 
+.chat-navbar .chat-meta {
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-self: center;
+    gap: 3px;
+    padding-top: 0;
+}
+
+.user-presence {
+    font-size: 15px;
+    font-weight: 400;
+    color: var(--color-text-secondary);
+}
+
+.user-presence.online {
+    color: #3ECF8E;
+}
+
 

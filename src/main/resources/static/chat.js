@@ -9,6 +9,8 @@ const messageInput = document.getElementById("messageInput");
 const submitBtn = document.getElementById("submitBtn");
 const searchInput = document.getElementById("searchInput");
 const fileInput = document.getElementById("fileInput");
+const userPresence = document.getElementById("userPresence");
+
 
 let chatsList = null;
 let activeChat = null;
@@ -23,6 +25,9 @@ document.getElementById("reset").onclick = resetZoom;
 const viewer = document.getElementById("viewer");
 const fullImage = document.getElementById("fullImage");
 const zoomLevel = document.getElementById("zoomLevel");
+
+let presenceSubscription = null;
+let presenceVersion = 0;
 
 let scale = 1;
 let x = 0;
@@ -227,13 +232,46 @@ function openChat(chat) {
         }
     }
     renderChatArea(chat.username, false, chat.profilePhotoId);
+    watchPresence(chat.userId);
 
 
 }
 
+async function loadUserPresence(userId, version) {
+    try {
+        const response = await fetch(`/api/users/${userId}/presence`, {
+            headers: {
+                "Authorization": `Bearer ${token}`
+            }
+        });
 
+        if (!response.ok) {
+            throw new Error(`Failed to load presence: ${response.status}`);
+        }
+
+        const presence = await response.json();
+
+        if (version !== presenceVersion) return;
+        if (activeChat?.userId !== userId) return;
+
+        renderPresence(presence);
+
+    } catch (error) {
+        console.error("Error loading presence:", error);
+    }
+}
+function renderPresence(presence) {
+    if (presence.online) {
+        userPresence.textContent = "Online";
+        userPresence.classList.add("online");
+    } else {
+        userPresence.textContent = "Offline";
+        userPresence.classList.remove("online");
+    }
+}
 function renderChatArea(username, isTemporary, profilePhotoId){
-
+    userPresence.textContent = "";
+    userPresence.classList.remove("online");
     navbar.querySelector(".avatar-username").textContent =  username.slice(0, 2).toUpperCase();
     navbar.querySelector(".chat-name").textContent = username;
     navbarAvatar.className = "";
@@ -474,7 +512,10 @@ async function findUser(){
         }
         console.log(user);
         temporaryUser = user;
-        activeChat =null;
+        activeChat = null;
+
+        watchPresence(null);
+
         renderChatArea(user.username, true, user.profilePhotoId);
 
 
@@ -502,8 +543,7 @@ function connectWebSocket() {
 
         reconnectDelay: 5000,
 
-        debug: () => {
-        }
+        debug: () => {}
     });
 
     stompClient.onConnect = () => {
@@ -514,6 +554,12 @@ function connectWebSocket() {
 
             receiveMessage(message);
         });
+
+        presenceSubscription = null;
+
+        if (activeChat) {
+            watchPresence(activeChat.userId);
+        }
     };
 
     stompClient.onStompError = (frame) => {
@@ -751,7 +797,37 @@ document.addEventListener("keydown", e => {
     }
 });
 
+function watchPresence(userId) {
 
+    if (stompClient?.connected) {
+        presenceSubscription?.unsubscribe();
+    }
+
+    presenceSubscription = null;
+
+    const version = ++presenceVersion;
+
+    if (userId == null) return;
+
+    if (stompClient?.connected) {
+        presenceSubscription = stompClient.subscribe(
+            `/topic/presence/${userId}`,
+            frame => {
+                const presence = JSON.parse(frame.body);
+
+                if (activeChat?.userId !== presence.userId) return;
+
+                presenceVersion++;
+
+                console.log("Presence update:", presence);
+
+                renderPresence(presence);
+            }
+        );
+    }
+
+    loadUserPresence(userId, version);
+}
 
 
 
